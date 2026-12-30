@@ -23,14 +23,23 @@ jobs:
           bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
-      - name: Build Dylib
+      - name: Extract Zip and Build Dylib
         run: |
-          MAKEFILE_PATH=$(find . -maxdepth 4 -iname "makefile" | awk '{ print length, $0 }' | sort -n | cut -d" " -f2- | head -n 1)
+          mkdir -p extracted
+          for z in *.zip; do
+            if [ -f "$z" ]; then
+              echo "Unzipping $z ..."
+              unzip -qo "$z" -d extracted
+            fi
+          done
+
+          MAKEFILE_PATH=$(find . -maxdepth 6 -not -path "*/__MACOSX/*" -not -path "*/.git/*" -iname "makefile" | awk '{ print length, $0 }' | sort -n | cut -d" " -f2- | head -n 1)
           if [ -z "$MAKEFILE_PATH" ]; then
-            echo "ERROR: makefile not found! Files inside repository:"
-            find . -maxdepth 2 -not -path '*/.*'
+            echo "ERROR: makefile not found!"
+            find . -maxdepth 4 -not -path "*/.git/*"
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$MAKEFILE_PATH")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found makefile at: $MAKEFILE_PATH"
