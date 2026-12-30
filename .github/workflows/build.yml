@@ -1,0 +1,48 @@
+name: Build Dylib
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Setup Theos & SDKs
+        run: |
+          brew install ldid dpkg xz
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          curl -L https://github.com/theos/sdks/archive/refs/heads/master.zip -o sdks.zip
+          unzip -q sdks.zip
+          cp -r sdks-master/*.sdk "$HOME/theos/sdks/"
+          rm -rf sdks.zip sdks-master
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: Build Dylib
+        run: |
+          make clean
+          make FINALPACKAGE=1
+          make package FINALPACKAGE=1 || true
+
+      - name: Collect Output Files
+        run: |
+          mkdir -p output
+          find .theos/obj -maxdepth 1 -name "*.dylib" -exec cp {} output/ \;
+          if [ -z "$(ls -A output)" ]; then
+            find .theos/obj -name "*.dylib" -exec cp {} output/ \;
+          fi
+          if [ -d "packages" ]; then
+            cp packages/*.deb output/ 2>/dev/null || true
+          fi
+          ls -la output
+
+      - name: Upload Dylib Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-dylib
+          path: output/
