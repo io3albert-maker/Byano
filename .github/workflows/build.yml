@@ -21,23 +21,33 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y fakeroot git perl curl unzip xz-utils libtinfo5
           bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
       - name: Build Dylib
         run: |
-          make clean
+          MAKEFILE_PATH=$(find . -maxdepth 4 -iname "makefile" | awk '{ print length, $0 }' | sort -n | cut -d" " -f2- | head -n 1)
+          if [ -z "$MAKEFILE_PATH" ]; then
+            echo "ERROR: makefile not found! Files inside repository:"
+            find . -maxdepth 2 -not -path '*/.*'
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$MAKEFILE_PATH")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found makefile at: $MAKEFILE_PATH"
+          cd "$PROJECT_DIR"
+          rm -rf .theos packages
           make FINALPACKAGE=1
           make package FINALPACKAGE=1 || true
 
       - name: Collect Output Files
         run: |
           mkdir -p output
-          find .theos/obj -maxdepth 1 -name "*.dylib" -exec cp {} output/ \;
+          find "$PROJECT_DIR/.theos/obj" -maxdepth 1 -name "*.dylib" -exec cp {} output/ \; 2>/dev/null || true
           if [ -z "$(ls -A output)" ]; then
-            find .theos/obj -name "*.dylib" -exec cp {} output/ \;
+            find "$PROJECT_DIR/.theos/obj" -name "*.dylib" -exec cp {} output/ \; 2>/dev/null || true
           fi
-          if [ -d "packages" ]; then
-            cp packages/*.deb output/ 2>/dev/null || true
+          if [ -d "$PROJECT_DIR/packages" ]; then
+            cp "$PROJECT_DIR"/packages/*.deb output/ 2>/dev/null || true
           fi
           ls -la output
 
