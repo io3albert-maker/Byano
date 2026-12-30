@@ -1,4 +1,4 @@
-name: Build Dylib
+name: Build Dylib (Fast Linux)
 
 on:
   push:
@@ -7,20 +7,20 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout Source
         uses: actions/checkout@v4
 
-      - name: Setup Theos & SDKs
+      - name: Setup Theos on Linux
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          brew install ldid dpkg xz
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-          curl -L https://github.com/theos/sdks/archive/refs/heads/master.zip -o sdks.zip
-          unzip -q sdks.zip
-          cp -r sdks-master/*.sdk "$HOME/theos/sdks/"
-          rm -rf sdks.zip sdks-master
+          export THEOS="$HOME/theos"
+          sudo apt-get update
+          sudo apt-get install -y fakeroot git perl curl unzip xz-utils libtinfo5
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
 
       - name: Build Dylib
